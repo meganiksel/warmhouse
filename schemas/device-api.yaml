@@ -1,0 +1,377 @@
+openapi: 3.0.3
+info:
+  title: Device Service API
+  description: |
+    API сервиса управления устройствами умного дома.
+    Служба реализована на Kotlin/Ktor.
+  version: 1.0.0
+  contact:
+    name: WarmHouse Team
+servers:
+  - url: http://localhost:8083
+    description: Локальный сервер разработки
+
+paths:
+  /api/v1/devices:
+    post:
+      summary: Регистрация нового устройства
+      description: Создаёт новое устройство в системе умного дома.
+      operationId: registerDevice
+      tags:
+        - Устройства
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceCreate'
+            examples:
+              thermostat:
+                summary: Термостат
+                value:
+                  name: Гостиная термостат
+                  type_id: 1
+                  house_id: 100
+                  serial_number: "TH-2024-001"
+                  location: Гостиная
+              sensor:
+                summary: Датчик температуры
+                value:
+                  name: Датчик зал
+                  type_id: 2
+                  house_id: 100
+                  serial_number: "TEMP-SN-042"
+                  location: Зал
+      responses:
+        '201':
+          description: Устройство успешно создано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+              example:
+                id: 42
+                name: Гостиная термостат
+                type_id: 1
+                house_id: 100
+                serial_number: "TH-2024-001"
+                status: offline
+                location: Гостиная
+                last_updated: "2024-03-12T14:30:00Z"
+                created_at: "2024-03-12T14:30:00Z"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    get:
+      summary: Список всех устройств
+      description: Возвращает массив зарегистрированных устройств.
+      operationId: listDevices
+      tags:
+        - Устройства
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Device'
+              example:
+                - id: 1
+                  name: Гостиная термостат
+                  type_id: 1
+                  house_id: 100
+                  serial_number: "TH-2024-001"
+                  status: online
+                  location: Гостиная
+                  last_updated: "2024-03-12T14:30:00Z"
+                  created_at: "2024-03-11T10:00:00Z"
+                - id: 2
+                  name: Датчик зал
+                  type_id: 2
+                  house_id: 100
+                  serial_number: "TEMP-SN-042"
+                  status: offline
+                  location: Зал
+                  last_updated: "2024-03-12T12:15:00Z"
+                  created_at: "2024-03-10T08:00:00Z"
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/devices/{id}:
+    parameters:
+      - $ref: '#/components/parameters/DeviceId'
+    get:
+      summary: Получить устройство по ID
+      description: Возвращает данные устройства по его идентификатору.
+      operationId: getDevice
+      tags:
+        - Устройства
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+              example:
+                id: 1
+                name: Гостиная термостат
+                type_id: 1
+                house_id: 100
+                serial_number: "TH-2024-001"
+                status: online
+                location: Гостиная
+                last_updated: "2024-03-12T14:30:00Z"
+                created_at: "2024-03-11T10:00:00Z"
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      summary: Обновить устройство
+      description: Обновляет данные существующего устройства.
+      operationId: updateDevice
+      tags:
+        - Устройства
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceUpdate'
+            example:
+              name: Обновлённый термостат
+              location: Спальня
+              status: online
+      responses:
+        '200':
+          description: Устройство успешно обновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/devices/{id}/command:
+    parameters:
+      - $ref: '#/components/parameters/DeviceId'
+    patch:
+      summary: Отправить команду устройству
+      description: Выполняет команду на указанном устройстве.
+      operationId: sendDeviceCommand
+      tags:
+        - Устройства
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceCommand'
+            examples:
+              setTemperature:
+                summary: Установить температуру
+                value:
+                  command: set_temperature
+                  parameters:
+                    temperature: 22
+              turnOn:
+                summary: Включить устройство
+                value:
+                  command: power_on
+                  parameters: {}
+      responses:
+        '200':
+          description: Команда выполнена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+              examples:
+                success:
+                  value:
+                    success: true
+                    message: Команда выполнена успешно
+                failure:
+                  value:
+                    success: false
+                    message: Устройство недоступно
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  parameters:
+    DeviceId:
+      name: id
+      in: path
+      required: true
+      description: Идентификатор устройства
+      schema:
+        type: integer
+        format: int64
+        example: 1
+
+  schemas:
+    Device:
+      type: object
+      required:
+        - id
+        - name
+        - type_id
+        - house_id
+        - serial_number
+        - status
+        - location
+        - last_updated
+        - created_at
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Уникальный идентификатор устройства
+        name:
+          type: string
+          description: Название устройства
+        type_id:
+          type: integer
+          format: int64
+          description: Идентификатор типа устройства
+        house_id:
+          type: integer
+          format: int64
+          description: Идентификатор дома
+        serial_number:
+          type: string
+          description: Серийный номер устройства
+        status:
+          type: string
+          enum: [online, offline, error]
+          description: Статус устройства
+        location:
+          type: string
+          description: Расположение устройства
+        last_updated:
+          type: string
+          format: date-time
+          description: Время последнего обновления
+        created_at:
+          type: string
+          format: date-time
+          description: Время создания записи
+
+    DeviceCreate:
+      type: object
+      required:
+        - name
+        - type_id
+        - house_id
+        - serial_number
+        - location
+      properties:
+        name:
+          type: string
+          description: Название устройства
+        type_id:
+          type: integer
+          format: int64
+          description: Идентификатор типа устройства
+        house_id:
+          type: integer
+          format: int64
+          description: Идентификатор дома
+        serial_number:
+          type: string
+          description: Серийный номер устройства
+        location:
+          type: string
+          description: Расположение устройства
+
+    DeviceUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Название устройства
+        location:
+          type: string
+          description: Расположение устройства
+        status:
+          type: string
+          enum: [online, offline, error]
+          description: Статус устройства
+
+    DeviceCommand:
+      type: object
+      required:
+        - command
+      properties:
+        command:
+          type: string
+          description: Название команды
+        parameters:
+          type: object
+          additionalProperties: true
+          description: Параметры команды (зависят от типа команды)
+
+    CommandResponse:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          type: boolean
+          description: Успешность выполнения команды
+        message:
+          type: string
+          description: Сообщение о результате
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Код ошибки
+        message:
+          type: string
+          description: Описание ошибки
+
+  responses:
+    BadRequest:
+      description: Неверный запрос
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: validation_error
+            message: Некорректные данные в запросе
+    NotFound:
+      description: Устройство не найдено
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: not_found
+            message: Устройство с указанным ID не найдено
+    InternalServerError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: internal_error
+            message: Произошла внутренняя ошибка сервера

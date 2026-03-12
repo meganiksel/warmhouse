@@ -1,0 +1,197 @@
+openapi: 3.0.3
+info:
+  title: Telemetry Service API
+  description: API для управления телеметрией устройств экосистемы «Тёплый дом»
+  version: 1.0.0
+servers:
+  - url: http://localhost:8082
+    description: Локальный сервер разработки (TypeScript/Express)
+paths:
+  /api/v1/telemetry:
+    post:
+      summary: Отправить данные телеметрии
+      description: Принимает данные телеметрии от устройства и сохраняет в базу данных
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelemetryCreate'
+            example:
+              device_id: 1
+              value: 22.5
+              unit: "°C"
+      responses:
+        '201':
+          description: Запись телеметрии успешно создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetryRecord'
+              example:
+                id: 1
+                device_id: 1
+                value: 22.5
+                unit: "°C"
+                timestamp: "2024-01-15T10:30:00Z"
+        '400':
+          description: Некорректные данные запроса
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Missing or invalid fields. Required: device_id (number), value (number), unit (string)"
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      summary: Получить последние записи телеметрии
+      description: Возвращает последние записи телеметрии со всех устройств, отсортированные по убыванию времени
+      parameters:
+        - name: limit
+          in: query
+          description: Максимальное количество записей (по умолчанию 100, максимум 1000)
+          required: false
+          schema:
+            type: integer
+            default: 100
+            minimum: 1
+            maximum: 1000
+      responses:
+        '200':
+          description: Список записей телеметрии
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TelemetryRecord'
+              example:
+                - id: 2
+                  device_id: 1
+                  value: 23.1
+                  unit: "°C"
+                  timestamp: "2024-01-15T10:35:00Z"
+                - id: 1
+                  device_id: 1
+                  value: 22.5
+                  unit: "°C"
+                  timestamp: "2024-01-15T10:30:00Z"
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/telemetry/{device_id}:
+    get:
+      summary: Получить телеметрию устройства
+      description: Возвращает историю телеметрии для конкретного устройства
+      parameters:
+        - name: device_id
+          in: path
+          required: true
+          description: Идентификатор устройства
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          description: Максимальное количество записей (по умолчанию 100, максимум 1000)
+          required: false
+          schema:
+            type: integer
+            default: 100
+            minimum: 1
+            maximum: 1000
+      responses:
+        '200':
+          description: Список записей телеметрии устройства
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TelemetryRecord'
+        '400':
+          description: Некорректный device_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "device_id must be a valid number"
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /health:
+    get:
+      summary: Проверка состояния сервиса
+      responses:
+        '200':
+          description: Сервис работает
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+components:
+  schemas:
+    TelemetryRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: Уникальный идентификатор записи
+        device_id:
+          type: integer
+          description: Идентификатор устройства
+        value:
+          type: number
+          format: float
+          description: Значение показания
+        unit:
+          type: string
+          description: Единица измерения
+        timestamp:
+          type: string
+          format: date-time
+          description: Время записи
+      required:
+        - id
+        - device_id
+        - value
+        - unit
+        - timestamp
+    TelemetryCreate:
+      type: object
+      properties:
+        device_id:
+          type: integer
+          description: Идентификатор устройства
+        value:
+          type: number
+          format: float
+          description: Значение показания
+        unit:
+          type: string
+          description: Единица измерения
+      required:
+        - device_id
+        - value
+        - unit
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Описание ошибки
